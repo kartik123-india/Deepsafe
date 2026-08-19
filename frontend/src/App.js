@@ -12,14 +12,46 @@ import Register from './components/Register';
 import './App.css';
 
 import { Bar, Doughnut } from 'react-chartjs-2';
+import {
+    Chart as ChartJS,
+    CategoryScale,
+    LinearScale,
+    BarElement,
+    ArcElement,
+    Title,
+    Tooltip,
+    Legend
+} from 'chart.js';
 
 
 // ============================================================
-// PUBLIC DEEPSAFE API
+// CHART.JS
+// ============================================================
+
+ChartJS.register(
+    CategoryScale,
+    LinearScale,
+    BarElement,
+    ArcElement,
+    Title,
+    Tooltip,
+    Legend
+);
+
+
+// ============================================================
+// DEEPSAFE API
+// ============================================================
+//
+// IMPORTANT:
+// This is your current Cloudflare Quick Tunnel.
+// Keep cloudflared running while testing.
+//
+// If Cloudflare gives you a NEW URL, change ONLY this line.
 // ============================================================
 
 const API_BASE_URL =
-    'https://dave-combined-totally-alumni.trycloudflare.com';
+    'https://undergraduate-suspension-timber-linear.trycloudflare.com';
 
 
 // ============================================================
@@ -27,9 +59,11 @@ const API_BASE_URL =
 // ============================================================
 
 const ProtectedRoute = ({ children, isAuthenticated }) => {
+
     const location = useLocation();
 
     if (!isAuthenticated) {
+
         return (
             <Navigate
                 to="/login"
@@ -37,6 +71,7 @@ const ProtectedRoute = ({ children, isAuthenticated }) => {
                 replace
             />
         );
+
     }
 
     return children;
@@ -56,38 +91,94 @@ function Dashboard({ onLogout }) {
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [results, setResults] = useState(null);
     const [error, setError] = useState(null);
+
     const [systemHealth, setSystemHealth] = useState(null);
+    const [isCheckingHealth, setIsCheckingHealth] = useState(true);
 
 
     // ========================================================
     // HEALTH CHECK
     // ========================================================
 
-    useEffect(() => {
+    const checkHealth = async () => {
 
-        fetch(`${API_BASE_URL}/health`)
-            .then((res) => {
+        setIsCheckingHealth(true);
 
-                if (!res.ok) {
-                    throw new Error('Health check failed');
+        try {
+
+            const response = await fetch(
+                `${API_BASE_URL}/health`,
+                {
+                    method: 'GET',
+                    headers: {
+                        Accept: 'application/json'
+                    }
                 }
+            );
 
-                return res.json();
-            })
-            .then((data) => {
-                setSystemHealth(data);
-            })
-            .catch((err) => {
+            if (!response.ok) {
+                throw new Error(
+                    `Health check failed (${response.status})`
+                );
+            }
 
-                console.error('Health check failed:', err);
+            const data = await response.json();
 
-                setSystemHealth({
-                    overall_api_status: 'offline'
-                });
+            setSystemHealth(data);
 
+        } catch (err) {
+
+            console.error(
+                'DeepSafe health check failed:',
+                err
+            );
+
+            setSystemHealth({
+                overall_api_status: 'offline',
+                error: err.message
             });
 
+        } finally {
+
+            setIsCheckingHealth(false);
+
+        }
+
+    };
+
+
+    useEffect(() => {
+
+        checkHealth();
+
+        const interval = setInterval(
+            checkHealth,
+            30000
+        );
+
+        return () => clearInterval(interval);
+
     }, []);
+
+
+    // ========================================================
+    // FILE PREVIEW CLEANUP
+    // ========================================================
+
+    useEffect(() => {
+
+        return () => {
+
+            if (
+                previewUrl &&
+                previewUrl.startsWith('blob:')
+            ) {
+                URL.revokeObjectURL(previewUrl);
+            }
+
+        };
+
+    }, [previewUrl]);
 
 
     // ========================================================
@@ -96,7 +187,9 @@ function Dashboard({ onLogout }) {
 
     const handleFileChange = (event) => {
 
-        const file = event.target.files[0];
+        const file =
+            event.target.files &&
+            event.target.files[0];
 
         if (!file) {
             return;
@@ -106,9 +199,11 @@ function Dashboard({ onLogout }) {
         setResults(null);
         setError(null);
 
-        const objectUrl = URL.createObjectURL(file);
+        const objectUrl =
+            URL.createObjectURL(file);
 
         setPreviewUrl(objectUrl);
+
 
         if (file.type.startsWith('video/')) {
 
@@ -131,21 +226,27 @@ function Dashboard({ onLogout }) {
     // DEMO VIDEO
     // ========================================================
 
-    const handleDemoVideo = () => {
+    const handleDemoVideo = async () => {
 
-        fetch('/demo_video.mp4')
-            .then((res) => {
+        try {
 
-                if (!res.ok) {
-                    throw new Error('Demo video not found');
-                }
+            setError(null);
+            setResults(null);
 
-                return res.blob();
+            const response =
+                await fetch('/demo_video.mp4');
 
-            })
-            .then((blob) => {
+            if (!response.ok) {
+                throw new Error(
+                    'Demo video not found'
+                );
+            }
 
-                const file = new File(
+            const blob =
+                await response.blob();
+
+            const file =
+                new File(
                     [blob],
                     'demo_video.mp4',
                     {
@@ -153,22 +254,19 @@ function Dashboard({ onLogout }) {
                     }
                 );
 
-                setSelectedFile(file);
-                setPreviewUrl('/demo_video.mp4');
-                setMediaType('video');
-                setResults(null);
-                setError(null);
+            setSelectedFile(file);
+            setPreviewUrl('/demo_video.mp4');
+            setMediaType('video');
 
-            })
-            .catch((err) => {
+        } catch (err) {
 
-                console.error(err);
+            console.error(err);
 
-                setError(
-                    'Failed to load demo video'
-                );
+            setError(
+                'Failed to load demo video'
+            );
 
-            });
+        }
 
     };
 
@@ -177,21 +275,27 @@ function Dashboard({ onLogout }) {
     // DEMO AUDIO
     // ========================================================
 
-    const handleDemoAudio = () => {
+    const handleDemoAudio = async () => {
 
-        fetch('/demo_audio.wav')
-            .then((res) => {
+        try {
 
-                if (!res.ok) {
-                    throw new Error('Demo audio not found');
-                }
+            setError(null);
+            setResults(null);
 
-                return res.blob();
+            const response =
+                await fetch('/demo_audio.wav');
 
-            })
-            .then((blob) => {
+            if (!response.ok) {
+                throw new Error(
+                    'Demo audio not found'
+                );
+            }
 
-                const file = new File(
+            const blob =
+                await response.blob();
+
+            const file =
+                new File(
                     [blob],
                     'demo_audio.wav',
                     {
@@ -199,22 +303,19 @@ function Dashboard({ onLogout }) {
                     }
                 );
 
-                setSelectedFile(file);
-                setPreviewUrl('/demo_audio.wav');
-                setMediaType('audio');
-                setResults(null);
-                setError(null);
+            setSelectedFile(file);
+            setPreviewUrl('/demo_audio.wav');
+            setMediaType('audio');
 
-            })
-            .catch((err) => {
+        } catch (err) {
 
-                console.error(err);
+            console.error(err);
 
-                setError(
-                    'Failed to load demo audio'
-                );
+            setError(
+                'Failed to load demo audio'
+            );
 
-            });
+        }
 
     };
 
@@ -226,53 +327,124 @@ function Dashboard({ onLogout }) {
     const handleAnalyze = async () => {
 
         if (!selectedFile) {
+
+            setError(
+                'Please select a file first.'
+            );
+
             return;
+
         }
+
+
+        // Check API before uploading
+
+        try {
+
+            const healthResponse =
+                await fetch(
+                    `${API_BASE_URL}/health`,
+                    {
+                        method: 'GET',
+                        headers: {
+                            Accept:
+                                'application/json'
+                        }
+                    }
+                );
+
+            if (!healthResponse.ok) {
+
+                throw new Error(
+                    'DeepSafe API is currently unavailable.'
+                );
+
+            }
+
+        } catch (healthError) {
+
+            console.error(
+                'API unavailable:',
+                healthError
+            );
+
+            setError(
+                'DeepSafe API is offline. Make sure Docker and the Cloudflare Tunnel are running.'
+            );
+
+            await checkHealth();
+
+            return;
+
+        }
+
 
         setIsAnalyzing(true);
         setError(null);
         setResults(null);
 
-        const formData = new FormData();
+
+        const formData =
+            new FormData();
 
         formData.append(
             'file',
             selectedFile
         );
 
-        formData.append(
-            'media_type',
-            mediaType
-        );
 
         try {
 
-            const response = await fetch(
-                `${API_BASE_URL}/detect`,
-                {
-                    method: 'POST',
-                    body: formData,
-                }
+            console.log(
+                'Uploading:',
+                selectedFile.name
             );
+
+            console.log(
+                'Media type:',
+                mediaType
+            );
+
+            console.log(
+                'API:',
+                `${API_BASE_URL}/detect`
+            );
+
+
+            const response =
+                await fetch(
+                    `${API_BASE_URL}/detect`,
+                    {
+                        method: 'POST',
+                        body: formData
+                    }
+                );
+
 
             if (!response.ok) {
 
                 let errorMessage =
-                    'Analysis failed';
+                    `Analysis failed (${response.status})`;
 
                 try {
 
                     const errorData =
                         await response.json();
 
-                    errorMessage =
-                        errorData.detail ||
-                        errorMessage;
+                    if (
+                        errorData &&
+                        errorData.detail
+                    ) {
+
+                        errorMessage =
+                            errorData.detail;
+
+                    }
 
                 } catch (jsonError) {
 
                     console.error(
-                        'Could not parse error response:',
+                        'Could not parse API error:',
                         jsonError
                     );
 
@@ -284,22 +456,46 @@ function Dashboard({ onLogout }) {
 
             }
 
+
             const data =
                 await response.json();
 
+
+            console.log(
+                'DeepSafe result:',
+                data
+            );
+
+
             setResults(data);
+
 
         } catch (err) {
 
             console.error(
-                'Analysis error:',
+                'DeepSafe analysis error:',
                 err
             );
 
-            setError(
+
+            let message =
                 err.message ||
-                'Analysis failed'
-            );
+                'Analysis failed';
+
+
+            if (
+                message ===
+                'Failed to fetch'
+            ) {
+
+                message =
+                    'Failed to connect to DeepSafe API. Make sure Docker is running and the Cloudflare Tunnel is still active.';
+
+            }
+
+
+            setError(message);
+
 
         } finally {
 
@@ -316,36 +512,90 @@ function Dashboard({ onLogout }) {
 
     const renderHealthStatus = () => {
 
+        if (isCheckingHealth) {
+
+            return (
+
+                <div
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem'
+                    }}
+                >
+
+                    <span
+                        style={{
+                            width: '8px',
+                            height: '8px',
+                            borderRadius: '50%',
+                            backgroundColor:
+                                'var(--text-secondary)'
+                        }}
+                    />
+
+                    <span
+                        style={{
+                            color:
+                                'var(--text-secondary)',
+                            fontWeight: 600,
+                            fontSize: '0.875rem'
+                        }}
+                    >
+                        CHECKING
+                    </span>
+
+                </div>
+
+            );
+
+        }
+
+
         if (!systemHealth) {
 
             return (
-                <span className="text-secondary">
+                <span
+                    className="text-secondary"
+                >
                     Checking system...
                 </span>
             );
 
         }
 
+
         const status =
             systemHealth.overall_api_status ||
             systemHealth.status ||
             'Unknown';
 
+
         const isHealthy =
-            status.toLowerCase() === 'healthy';
+            String(status).toLowerCase() ===
+            'healthy';
+
 
         const color =
             isHealthy
                 ? 'var(--success)'
                 : 'var(--danger)';
 
+
         return (
 
-            <div
+            <button
+                type="button"
+                onClick={checkHealth}
+                title="Click to refresh API status"
                 style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '0.5rem'
+                    gap: '0.5rem',
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    padding: 0
                 }}
             >
 
@@ -362,15 +612,17 @@ function Dashboard({ onLogout }) {
 
                 <span
                     style={{
-                        color: color,
+                        color,
                         fontWeight: 600,
                         fontSize: '0.875rem'
                     }}
                 >
-                    {String(status).toUpperCase()}
+                    {isHealthy
+                        ? 'ONLINE'
+                        : 'OFFLINE'}
                 </span>
 
-            </div>
+            </button>
 
         );
 
@@ -387,23 +639,42 @@ function Dashboard({ onLogout }) {
             return null;
         }
 
+
         const probability =
             Number(
-                results.deepfake_probability || 0
+                results.deepfake_probability ??
+                results.ensemble_score_is_fake ??
+                0
             );
+
+
+        const safeProbability =
+            Math.min(
+                Math.max(
+                    probability,
+                    0
+                ),
+                1
+            );
+
 
         const isFake =
             Boolean(
                 results.is_likely_deepfake
             );
 
+
         const confidence =
-            (probability * 100).toFixed(1);
+            (
+                safeProbability * 100
+            ).toFixed(1);
+
 
         const verdictColor =
             isFake
                 ? 'var(--danger)'
                 : 'var(--success)';
+
 
         const verdictText =
             isFake
@@ -411,12 +682,9 @@ function Dashboard({ onLogout }) {
                 : 'REAL';
 
 
-        // ====================================================
-        // MODEL RESULTS
-        // ====================================================
-
         const modelResults =
-            results.model_results || {};
+            results.model_results ||
+            {};
 
 
         const modelNames =
@@ -424,17 +692,26 @@ function Dashboard({ onLogout }) {
 
 
         const modelProbabilities =
-            Object.values(modelResults).map(
+            Object.values(
+                modelResults
+            ).map(
                 (result) => {
 
                     if (
                         result &&
-                        typeof result.probability === 'number'
+                        typeof result.probability ===
+                        'number'
                     ) {
-                        return result.probability * 100;
+
+                        return (
+                            result.probability *
+                            100
+                        );
+
                     }
 
                     return 0;
+
                 }
             );
 
@@ -465,11 +742,11 @@ function Dashboard({ onLogout }) {
 
                     borderWidth: 1,
 
-                    borderRadius: 4,
+                    borderRadius: 4
 
-                },
+                }
 
-            ],
+            ]
 
         };
 
@@ -479,7 +756,8 @@ function Dashboard({ onLogout }) {
         // ====================================================
 
         const fakePercentage =
-            probability * 100;
+            safeProbability * 100;
+
 
         const realPercentage =
             100 - fakePercentage;
@@ -511,11 +789,11 @@ function Dashboard({ onLogout }) {
                         'rgba(239, 68, 68, 1)'
                     ],
 
-                    borderWidth: 1,
+                    borderWidth: 1
 
-                },
+                }
 
-            ],
+            ]
 
         };
 
@@ -572,9 +850,7 @@ function Dashboard({ onLogout }) {
                         }}
                     >
 
-                        Confidence:
-
-                        {' '}
+                        Confidence:{' '}
 
                         <strong
                             style={{
@@ -586,6 +862,28 @@ function Dashboard({ onLogout }) {
                         </strong>
 
                     </p>
+
+
+                    {results.ensemble_method_used && (
+
+                        <p
+                            style={{
+                                color:
+                                    'var(--text-secondary)',
+                                fontSize:
+                                    '0.9rem'
+                            }}
+                        >
+                            Ensemble method:{' '}
+                            <strong>
+                                {
+                                    results
+                                        .ensemble_method_used
+                                }
+                            </strong>
+                        </p>
+
+                    )}
 
                 </div>
 
@@ -610,7 +908,8 @@ function Dashboard({ onLogout }) {
                                 marginBottom: '1rem',
                                 borderBottom:
                                     '1px solid rgba(255,255,255,0.1)',
-                                paddingBottom: '0.5rem'
+                                paddingBottom:
+                                    '0.5rem'
                             }}
                         >
                             Ensemble Score
@@ -621,24 +920,28 @@ function Dashboard({ onLogout }) {
                             style={{
                                 height: '250px',
                                 display: 'flex',
-                                justifyContent: 'center'
+                                justifyContent:
+                                    'center'
                             }}
                         >
 
                             <Doughnut
                                 data={doughnutData}
                                 options={{
-                                    maintainAspectRatio: false,
+                                    maintainAspectRatio:
+                                        false,
 
                                     plugins: {
 
                                         legend: {
-                                            position: 'bottom',
+                                            position:
+                                                'bottom',
 
                                             labels: {
                                                 color:
                                                     '#94a3b8'
                                             }
+
                                         }
 
                                     }
@@ -660,7 +963,8 @@ function Dashboard({ onLogout }) {
                                 marginBottom: '1rem',
                                 borderBottom:
                                     '1px solid rgba(255,255,255,0.1)',
-                                paddingBottom: '0.5rem'
+                                paddingBottom:
+                                    '0.5rem'
                             }}
                         >
                             Individual Model Scores
@@ -673,61 +977,229 @@ function Dashboard({ onLogout }) {
                             }}
                         >
 
-                            <Bar
-                                data={barData}
-                                options={{
+                            {modelNames.length > 0 ? (
 
-                                    maintainAspectRatio:
-                                        false,
+                                <Bar
+                                    data={barData}
+                                    options={{
 
-                                    scales: {
+                                        maintainAspectRatio:
+                                            false,
 
-                                        y: {
+                                        scales: {
 
-                                            beginAtZero:
-                                                true,
+                                            y: {
 
-                                            max: 100,
+                                                beginAtZero:
+                                                    true,
 
-                                            grid: {
-                                                color:
-                                                    'rgba(255,255,255,0.05)'
+                                                max: 100,
+
+                                                grid: {
+                                                    color:
+                                                        'rgba(255,255,255,0.05)'
+                                                },
+
+                                                ticks: {
+                                                    color:
+                                                        '#94a3b8'
+                                                }
+
                                             },
 
-                                            ticks: {
-                                                color:
-                                                    '#94a3b8'
+                                            x: {
+
+                                                grid: {
+                                                    display:
+                                                        false
+                                                },
+
+                                                ticks: {
+                                                    color:
+                                                        '#94a3b8'
+                                                }
+
                                             }
 
                                         },
 
-                                        x: {
+                                        plugins: {
 
-                                            grid: {
+                                            legend: {
                                                 display:
                                                     false
-                                            },
-
-                                            ticks: {
-                                                color:
-                                                    '#94a3b8'
                                             }
 
                                         }
 
-                                    },
+                                    }}
+                                />
 
-                                    plugins: {
+                            ) : (
 
-                                        legend: {
-                                            display:
-                                                false
-                                        }
+                                <div
+                                    style={{
+                                        height: '100%',
+                                        display: 'flex',
+                                        alignItems:
+                                            'center',
+                                        justifyContent:
+                                            'center',
+                                        color:
+                                            'var(--text-secondary)'
+                                    }}
+                                >
+                                    Model score data
+                                    unavailable
+                                </div>
 
-                                    }
+                            )}
 
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                {/* EXTRA RESULT INFORMATION */}
+
+                <div
+                    className="card"
+                    style={{
+                        marginTop: '1.5rem'
+                    }}
+                >
+
+                    <h3
+                        style={{
+                            marginBottom: '1rem'
+                        }}
+                    >
+                        Analysis Details
+                    </h3>
+
+
+                    <div
+                        style={{
+                            display: 'grid',
+                            gridTemplateColumns:
+                                'repeat(auto-fit, minmax(180px, 1fr))',
+                            gap: '1rem'
+                        }}
+                    >
+
+                        <div>
+
+                            <span
+                                style={{
+                                    color:
+                                        'var(--text-secondary)',
+                                    fontSize:
+                                        '0.85rem'
                                 }}
-                            />
+                            >
+                                Media Type
+                            </span>
+
+                            <div
+                                style={{
+                                    fontWeight: 600,
+                                    marginTop:
+                                        '0.25rem'
+                                }}
+                            >
+                                {results.media_type_processed ||
+                                    mediaType}
+                            </div>
+
+                        </div>
+
+
+                        <div>
+
+                            <span
+                                style={{
+                                    color:
+                                        'var(--text-secondary)',
+                                    fontSize:
+                                        '0.85rem'
+                                }}
+                            >
+                                Models
+                            </span>
+
+                            <div
+                                style={{
+                                    fontWeight: 600,
+                                    marginTop:
+                                        '0.25rem'
+                                }}
+                            >
+                                {results.model_count ??
+                                    modelNames.length}
+                            </div>
+
+                        </div>
+
+
+                        <div>
+
+                            <span
+                                style={{
+                                    color:
+                                        'var(--text-secondary)',
+                                    fontSize:
+                                        '0.85rem'
+                                }}
+                            >
+                                Processing Time
+                            </span>
+
+                            <div
+                                style={{
+                                    fontWeight: 600,
+                                    marginTop:
+                                        '0.25rem'
+                                }}
+                            >
+                                {Number(
+                                    results.response_time ??
+                                    0
+                                ).toFixed(2)}s
+                            </div>
+
+                        </div>
+
+
+                        <div>
+
+                            <span
+                                style={{
+                                    color:
+                                        'var(--text-secondary)',
+                                    fontSize:
+                                        '0.85rem'
+                                }}
+                            >
+                                File
+                            </span>
+
+                            <div
+                                style={{
+                                    fontWeight: 600,
+                                    marginTop:
+                                        '0.25rem',
+                                    overflow:
+                                        'hidden',
+                                    textOverflow:
+                                        'ellipsis'
+                                }}
+                            >
+                                {results.filename ||
+                                    selectedFile?.name ||
+                                    'Unknown'}
+                            </div>
 
                         </div>
 
@@ -758,7 +1230,8 @@ function Dashboard({ onLogout }) {
                     borderBottom:
                         '1px solid rgba(255,255,255,0.05)',
                     display: 'flex',
-                    justifyContent: 'space-between',
+                    justifyContent:
+                        'space-between',
                     alignItems: 'center',
                     background:
                         'rgba(15, 23, 42, 0.8)',
@@ -786,8 +1259,10 @@ function Dashboard({ onLogout }) {
                                 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
                             borderRadius: '8px',
                             display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
+                            alignItems:
+                                'center',
+                            justifyContent:
+                                'center',
                             fontWeight: 'bold',
                             fontSize: '1.2rem'
                         }}
@@ -813,7 +1288,8 @@ function Dashboard({ onLogout }) {
                 <div
                     style={{
                         display: 'flex',
-                        alignItems: 'center',
+                        alignItems:
+                            'center',
                         gap: '1.5rem'
                     }}
                 >
@@ -885,6 +1361,41 @@ function Dashboard({ onLogout }) {
                 </div>
 
 
+                {/* API WARNING */}
+
+                {systemHealth &&
+                    systemHealth.overall_api_status !==
+                        'healthy' && (
+
+                    <div
+                        className="animate-fade-in"
+                        style={{
+                            maxWidth: '800px',
+                            margin:
+                                '0 auto 1.5rem',
+                            padding: '1rem',
+                            borderRadius:
+                                'var(--radius-md)',
+                            backgroundColor:
+                                'rgba(239, 68, 68, 0.1)',
+                            border:
+                                '1px solid rgba(239, 68, 68, 0.25)',
+                            color:
+                                'var(--danger)'
+                        }}
+                    >
+
+                        DeepSafe backend is offline.
+                        <br />
+
+                        Make sure Docker is running and
+                        your Cloudflare Tunnel is active.
+
+                    </div>
+
+                )}
+
+
                 {/* UPLOAD */}
 
                 <div
@@ -921,7 +1432,8 @@ function Dashboard({ onLogout }) {
                             display: 'flex',
                             flexDirection:
                                 'column',
-                            alignItems: 'center',
+                            alignItems:
+                                'center',
                             cursor: 'pointer'
                         }}
                     >
@@ -930,7 +1442,8 @@ function Dashboard({ onLogout }) {
                             style={{
                                 width: '64px',
                                 height: '64px',
-                                borderRadius: '50%',
+                                borderRadius:
+                                    '50%',
                                 backgroundColor:
                                     'rgba(59, 130, 246, 0.1)',
                                 display: 'flex',
@@ -967,10 +1480,14 @@ function Dashboard({ onLogout }) {
 
                         <span
                             style={{
-                                fontSize: '1.25rem',
-                                fontWeight: '600',
+                                fontSize:
+                                    '1.25rem',
+                                fontWeight:
+                                    '600',
                                 marginBottom:
-                                    '0.5rem'
+                                    '0.5rem',
+                                textAlign:
+                                    'center'
                             }}
                         >
                             {selectedFile
@@ -982,7 +1499,9 @@ function Dashboard({ onLogout }) {
                         <span
                             style={{
                                 color:
-                                    'var(--text-secondary)'
+                                    'var(--text-secondary)',
+                                textAlign:
+                                    'center'
                             }}
                         >
                             Supported formats:
@@ -1001,7 +1520,6 @@ function Dashboard({ onLogout }) {
                     <div
                         className="animate-fade-in"
                         style={{
-                            marginTop: '2rem',
                             maxWidth: '800px',
                             margin:
                                 '2rem auto 0'
@@ -1011,7 +1529,8 @@ function Dashboard({ onLogout }) {
                         <div
                             className="card"
                             style={{
-                                overflow: 'hidden',
+                                overflow:
+                                    'hidden',
                                 padding: 0
                             }}
                         >
@@ -1027,25 +1546,33 @@ function Dashboard({ onLogout }) {
                                 }}
                             >
 
-                                {mediaType === 'video' ? (
+                                {mediaType ===
+                                'video' ? (
 
                                     <video
-                                        src={previewUrl}
+                                        src={
+                                            previewUrl
+                                        }
                                         controls
                                         style={{
-                                            width: '100%',
-                                            height: '100%',
+                                            width:
+                                                '100%',
+                                            height:
+                                                '100%',
                                             objectFit:
                                                 'contain'
                                         }}
                                     />
 
-                                ) : mediaType === 'audio' ? (
+                                ) : mediaType ===
+                                  'audio' ? (
 
                                     <div
                                         style={{
-                                            height: '100%',
-                                            display: 'flex',
+                                            height:
+                                                '100%',
+                                            display:
+                                                'flex',
                                             alignItems:
                                                 'center',
                                             justifyContent:
@@ -1054,7 +1581,9 @@ function Dashboard({ onLogout }) {
                                     >
 
                                         <audio
-                                            src={previewUrl}
+                                            src={
+                                                previewUrl
+                                            }
                                             controls
                                         />
 
@@ -1063,11 +1592,15 @@ function Dashboard({ onLogout }) {
                                 ) : (
 
                                     <img
-                                        src={previewUrl}
+                                        src={
+                                            previewUrl
+                                        }
                                         alt="Preview"
                                         style={{
-                                            width: '100%',
-                                            height: '100%',
+                                            width:
+                                                '100%',
+                                            height:
+                                                '100%',
                                             objectFit:
                                                 'contain'
                                         }}
@@ -1082,7 +1615,8 @@ function Dashboard({ onLogout }) {
                                 style={{
                                     padding:
                                         '1.5rem',
-                                    display: 'flex',
+                                    display:
+                                        'flex',
                                     justifyContent:
                                         'space-between',
                                     alignItems:
@@ -1119,19 +1653,23 @@ function Dashboard({ onLogout }) {
                                     >
 
                                         {selectedFile.size >
-                                        1024 * 1024
+                                        1024 *
+                                            1024
 
                                             ? `${(
                                                 selectedFile.size /
-                                                (1024 * 1024)
-                                            ).toFixed(2)} MB`
+                                                (1024 *
+                                                    1024)
+                                            ).toFixed(
+                                                2
+                                            )} MB`
 
                                             : `${(
                                                 selectedFile.size /
                                                 1024
-                                            ).toFixed(2)} KB`
-
-                                        }
+                                            ).toFixed(
+                                                2
+                                            )} KB`}
 
                                     </p>
 
@@ -1223,13 +1761,24 @@ function Dashboard({ onLogout }) {
                                 '1px solid rgba(239, 68, 68, 0.2)',
                             color:
                                 'var(--danger)',
-                            display: 'flex',
+                            display:
+                                'flex',
                             alignItems:
                                 'center',
-                            gap: '0.75rem'
+                            gap: '0.75rem',
+                            flexWrap:
+                                'wrap'
                         }}
                     >
-                        {error}
+
+                        <strong>
+                            Error:
+                        </strong>
+
+                        <span>
+                            {error}
+                        </span>
+
                     </div>
 
                 )}
@@ -1265,10 +1814,13 @@ function Dashboard({ onLogout }) {
             >
 
                 <p>
-                    &copy; {new Date().getFullYear()}
+
+                    &copy;{' '}
+                    {new Date().getFullYear()}
                     {' '}
                     DeepSafe Platform.
                     Open Source & Enterprise Ready.
+
                 </p>
 
             </footer>
@@ -1312,7 +1864,9 @@ function App() {
 
     const handleLogout = () => {
 
-        localStorage.clear();
+        localStorage.removeItem(
+            'token'
+        );
 
         setIsAuthenticated(false);
 
@@ -1367,6 +1921,17 @@ function App() {
 
                         </ProtectedRoute>
 
+                    }
+                />
+
+
+                <Route
+                    path="*"
+                    element={
+                        <Navigate
+                            to="/"
+                            replace
+                        />
                     }
                 />
 
