@@ -11,25 +11,13 @@ import Login from './components/Login';
 import Register from './components/Register';
 import './App.css';
 
-import {
-    Chart as ChartJS,
-    CategoryScale,
-    LinearScale,
-    BarElement,
-    Title,
-    Tooltip,
-    Legend,
-    ArcElement,
-} from 'chart.js';
-
 import { Bar, Doughnut } from 'react-chartjs-2';
 
 
 // ============================================================
-// API CONFIGURATION
+// PUBLIC DEEPSAFE API
 // ============================================================
 
-// Public DeepSafe backend exposed through Cloudflare Tunnel
 const API_BASE_URL =
     'https://lite-onto-recorded-satisfaction.trycloudflare.com';
 
@@ -424,18 +412,40 @@ function Dashboard({ onLogout }) {
 
 
         // ====================================================
-        // BAR CHART
+        // MODEL RESULTS
         // ====================================================
 
         const modelResults =
             results.model_results || {};
 
+
+        const modelNames =
+            Object.keys(modelResults);
+
+
+        const modelProbabilities =
+            Object.values(modelResults).map(
+                (result) => {
+
+                    if (
+                        result &&
+                        typeof result.probability === 'number'
+                    ) {
+                        return result.probability * 100;
+                    }
+
+                    return 0;
+                }
+            );
+
+
+        // ====================================================
+        // BAR CHART
+        // ====================================================
+
         const barData = {
 
-            labels:
-                Object.keys(
-                    modelResults
-                ),
+            labels: modelNames,
 
             datasets: [
 
@@ -445,15 +455,7 @@ function Dashboard({ onLogout }) {
                         'Fake Probability',
 
                     data:
-                        Object.values(
-                            modelResults
-                        ).map(
-                            (r) =>
-                                r &&
-                                r.probability
-                                    ? r.probability * 100
-                                    : 0
-                        ),
+                        modelProbabilities,
 
                     backgroundColor:
                         'rgba(59, 130, 246, 0.6)',
@@ -473,7 +475,7 @@ function Dashboard({ onLogout }) {
 
 
         // ====================================================
-        // DOUGHNUT CHART
+        // DOUGHNUT
         // ====================================================
 
         const fakePercentage =
@@ -481,6 +483,7 @@ function Dashboard({ onLogout }) {
 
         const realPercentage =
             100 - fakePercentage;
+
 
         const doughnutData = {
 
@@ -526,6 +529,8 @@ function Dashboard({ onLogout }) {
                 }}
             >
 
+                {/* VERDICT */}
+
                 <div
                     className="card"
                     style={{
@@ -545,6 +550,7 @@ function Dashboard({ onLogout }) {
                         Analysis Verdict
                     </h2>
 
+
                     <div
                         style={{
                             fontSize: '3rem',
@@ -556,6 +562,7 @@ function Dashboard({ onLogout }) {
                     >
                         {verdictText}
                     </div>
+
 
                     <p
                         style={{
@@ -583,6 +590,8 @@ function Dashboard({ onLogout }) {
                 </div>
 
 
+                {/* CHARTS */}
+
                 <div
                     style={{
                         display: 'grid',
@@ -591,6 +600,8 @@ function Dashboard({ onLogout }) {
                         gap: '1.5rem'
                     }}
                 >
+
+                    {/* DOUGHNUT */}
 
                     <div className="card">
 
@@ -605,6 +616,7 @@ function Dashboard({ onLogout }) {
                             Ensemble Score
                         </h3>
 
+
                         <div
                             style={{
                                 height: '250px',
@@ -617,14 +629,20 @@ function Dashboard({ onLogout }) {
                                 data={doughnutData}
                                 options={{
                                     maintainAspectRatio: false,
+
                                     plugins: {
+
                                         legend: {
                                             position: 'bottom',
+
                                             labels: {
-                                                color: '#94a3b8'
+                                                color:
+                                                    '#94a3b8'
                                             }
                                         }
+
                                     }
+
                                 }}
                             />
 
@@ -632,6 +650,8 @@ function Dashboard({ onLogout }) {
 
                     </div>
 
+
+                    {/* BAR */}
 
                     <div className="card">
 
@@ -646,6 +666,7 @@ function Dashboard({ onLogout }) {
                             Individual Model Scores
                         </h3>
 
+
                         <div
                             style={{
                                 height: '250px'
@@ -655,39 +676,54 @@ function Dashboard({ onLogout }) {
                             <Bar
                                 data={barData}
                                 options={{
-                                    maintainAspectRatio: false,
+
+                                    maintainAspectRatio:
+                                        false,
 
                                     scales: {
 
                                         y: {
-                                            beginAtZero: true,
+
+                                            beginAtZero:
+                                                true,
+
                                             max: 100,
+
                                             grid: {
                                                 color:
                                                     'rgba(255,255,255,0.05)'
                                             },
+
                                             ticks: {
                                                 color:
                                                     '#94a3b8'
                                             }
+
                                         },
 
                                         x: {
+
                                             grid: {
-                                                display: false
+                                                display:
+                                                    false
                                             },
+
                                             ticks: {
                                                 color:
                                                     '#94a3b8'
                                             }
+
                                         }
 
                                     },
 
                                     plugins: {
+
                                         legend: {
-                                            display: false
+                                            display:
+                                                false
                                         }
+
                                     }
 
                                 }}
@@ -713,6 +749,8 @@ function Dashboard({ onLogout }) {
     return (
 
         <div className="App">
+
+            {/* HEADER */}
 
             <header
                 style={{
@@ -757,6 +795,7 @@ function Dashboard({ onLogout }) {
                         DS
                     </div>
 
+
                     <h1
                         style={{
                             fontSize: '1.5rem',
@@ -781,6 +820,7 @@ function Dashboard({ onLogout }) {
 
                     {renderHealthStatus()}
 
+
                     <button
                         onClick={onLogout}
                         className="btn btn-secondary"
@@ -799,7 +839,11 @@ function Dashboard({ onLogout }) {
             </header>
 
 
+            {/* MAIN */}
+
             <main className="container">
+
+                {/* HERO */}
 
                 <div
                     style={{
@@ -823,6 +867,7 @@ function Dashboard({ onLogout }) {
                         Enterprise Precision
                     </h2>
 
+
                     <p
                         style={{
                             color:
@@ -839,6 +884,8 @@ function Dashboard({ onLogout }) {
 
                 </div>
 
+
+                {/* UPLOAD */}
 
                 <div
                     className="card"
@@ -866,6 +913,7 @@ function Dashboard({ onLogout }) {
                         }
                         accept="image/*,video/*,audio/*"
                     />
+
 
                     <label
                         htmlFor="file-upload"
@@ -916,6 +964,7 @@ function Dashboard({ onLogout }) {
 
                         </div>
 
+
                         <span
                             style={{
                                 fontSize: '1.25rem',
@@ -928,6 +977,7 @@ function Dashboard({ onLogout }) {
                                 ? selectedFile.name
                                 : 'Click to Upload or Drag & Drop'}
                         </span>
+
 
                         <span
                             style={{
@@ -943,6 +993,8 @@ function Dashboard({ onLogout }) {
 
                 </div>
 
+
+                {/* PREVIEW */}
 
                 {previewUrl && (
 
@@ -1056,6 +1108,7 @@ function Dashboard({ onLogout }) {
                                         Ready to Analyze
                                     </h3>
 
+
                                     <p
                                         style={{
                                             color:
@@ -1105,6 +1158,7 @@ function Dashboard({ onLogout }) {
                                         🎬 Demo Video
                                     </button>
 
+
                                     <button
                                         onClick={
                                             handleDemoAudio
@@ -1113,6 +1167,7 @@ function Dashboard({ onLogout }) {
                                     >
                                         🎵 Demo Audio
                                     </button>
+
 
                                     <button
                                         className="btn btn-primary"
@@ -1149,6 +1204,8 @@ function Dashboard({ onLogout }) {
                 )}
 
 
+                {/* ERROR */}
+
                 {error && (
 
                     <div
@@ -1178,6 +1235,8 @@ function Dashboard({ onLogout }) {
                 )}
 
 
+                {/* RESULTS */}
+
                 <div
                     style={{
                         maxWidth: '800px',
@@ -1189,6 +1248,8 @@ function Dashboard({ onLogout }) {
 
             </main>
 
+
+            {/* FOOTER */}
 
             <footer
                 style={{
@@ -1275,6 +1336,7 @@ function App() {
                     }
                 />
 
+
                 <Route
                     path="/register"
                     element={
@@ -1285,6 +1347,7 @@ function App() {
                         />
                     }
                 />
+
 
                 <Route
                     path="/"
