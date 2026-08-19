@@ -24,27 +24,14 @@ import {
 
 import { Bar, Doughnut } from 'react-chartjs-2';
 
-// Register ChartJS components
-ChartJS.register(
-    CategoryScale,
-    LinearScale,
-    BarElement,
-    Title,
-    Tooltip,
-    Legend,
-    ArcElement
-);
-
 
 // ============================================================
 // API CONFIGURATION
 // ============================================================
 
+// Public DeepSafe backend exposed through Cloudflare Tunnel
 const API_BASE_URL =
-    window.location.hostname === 'localhost' &&
-    window.location.port === '3000'
-        ? 'http://localhost:8000'
-        : '/api';
+    'https://lite-onto-recorded-satisfaction.trycloudflare.com';
 
 
 // ============================================================
@@ -131,11 +118,9 @@ function Dashboard({ onLogout }) {
         setResults(null);
         setError(null);
 
-
         const objectUrl = URL.createObjectURL(file);
 
         setPreviewUrl(objectUrl);
-
 
         if (file.type.startsWith('video/')) {
 
@@ -260,7 +245,6 @@ function Dashboard({ onLogout }) {
         setError(null);
         setResults(null);
 
-
         const formData = new FormData();
 
         formData.append(
@@ -273,7 +257,6 @@ function Dashboard({ onLogout }) {
             mediaType
         );
 
-
         try {
 
             const response = await fetch(
@@ -283,7 +266,6 @@ function Dashboard({ onLogout }) {
                     body: formData,
                 }
             );
-
 
             if (!response.ok) {
 
@@ -314,12 +296,10 @@ function Dashboard({ onLogout }) {
 
             }
 
-
             const data =
                 await response.json();
 
             setResults(data);
-
 
         } catch (err) {
 
@@ -358,22 +338,18 @@ function Dashboard({ onLogout }) {
 
         }
 
-
         const status =
             systemHealth.overall_api_status ||
             systemHealth.status ||
             'Unknown';
 
-
         const isHealthy =
             status.toLowerCase() === 'healthy';
-
 
         const color =
             isHealthy
                 ? 'var(--success)'
                 : 'var(--danger)';
-
 
         return (
 
@@ -423,28 +399,23 @@ function Dashboard({ onLogout }) {
             return null;
         }
 
-
         const probability =
             Number(
                 results.deepfake_probability || 0
             );
-
 
         const isFake =
             Boolean(
                 results.is_likely_deepfake
             );
 
-
         const confidence =
             (probability * 100).toFixed(1);
-
 
         const verdictColor =
             isFake
                 ? 'var(--danger)'
                 : 'var(--success)';
-
 
         const verdictText =
             isFake
@@ -458,7 +429,6 @@ function Dashboard({ onLogout }) {
 
         const modelResults =
             results.model_results || {};
-
 
         const barData = {
 
@@ -509,10 +479,8 @@ function Dashboard({ onLogout }) {
         const fakePercentage =
             probability * 100;
 
-
         const realPercentage =
             100 - fakePercentage;
-
 
         const doughnutData = {
 
@@ -558,10 +526,6 @@ function Dashboard({ onLogout }) {
                 }}
             >
 
-                {/* ==========================================
-                    VERDICT
-                =========================================== */}
-
                 <div
                     className="card"
                     style={{
@@ -581,7 +545,6 @@ function Dashboard({ onLogout }) {
                         Analysis Verdict
                     </h2>
 
-
                     <div
                         style={{
                             fontSize: '3rem',
@@ -593,7 +556,6 @@ function Dashboard({ onLogout }) {
                     >
                         {verdictText}
                     </div>
-
 
                     <p
                         style={{
@@ -621,10 +583,6 @@ function Dashboard({ onLogout }) {
                 </div>
 
 
-                {/* ==========================================
-                    CHARTS
-                =========================================== */}
-
                 <div
                     style={{
                         display: 'grid',
@@ -633,8 +591,6 @@ function Dashboard({ onLogout }) {
                         gap: '1.5rem'
                     }}
                 >
-
-                    {/* DOUGHNUT */}
 
                     <div className="card">
 
@@ -648,7 +604,6 @@ function Dashboard({ onLogout }) {
                         >
                             Ensemble Score
                         </h3>
-
 
                         <div
                             style={{
@@ -678,8 +633,6 @@ function Dashboard({ onLogout }) {
                     </div>
 
 
-                    {/* BAR */}
-
                     <div className="card">
 
                         <h3
@@ -692,7 +645,6 @@ function Dashboard({ onLogout }) {
                         >
                             Individual Model Scores
                         </h3>
-
 
                         <div
                             style={{
@@ -762,8 +714,6 @@ function Dashboard({ onLogout }) {
 
         <div className="App">
 
-            {/* HEADER */}
-
             <header
                 style={{
                     padding: '1.5rem 2rem',
@@ -807,7 +757,6 @@ function Dashboard({ onLogout }) {
                         DS
                     </div>
 
-
                     <h1
                         style={{
                             fontSize: '1.5rem',
@@ -832,7 +781,6 @@ function Dashboard({ onLogout }) {
 
                     {renderHealthStatus()}
 
-
                     <button
                         onClick={onLogout}
                         className="btn btn-secondary"
@@ -851,11 +799,7 @@ function Dashboard({ onLogout }) {
             </header>
 
 
-            {/* MAIN */}
-
             <main className="container">
-
-                {/* HERO */}
 
                 <div
                     style={{
@@ -879,7 +823,6 @@ function Dashboard({ onLogout }) {
                         Enterprise Precision
                     </h2>
 
-
                     <p
                         style={{
                             color:
@@ -896,8 +839,6 @@ function Dashboard({ onLogout }) {
 
                 </div>
 
-
-                {/* UPLOAD */}
 
                 <div
                     className="card"
@@ -925,7 +866,6 @@ function Dashboard({ onLogout }) {
                         }
                         accept="image/*,video/*,audio/*"
                     />
-
 
                     <label
                         htmlFor="file-upload"
@@ -976,7 +916,6 @@ function Dashboard({ onLogout }) {
 
                         </div>
 
-
                         <span
                             style={{
                                 fontSize: '1.25rem',
@@ -989,7 +928,6 @@ function Dashboard({ onLogout }) {
                                 ? selectedFile.name
                                 : 'Click to Upload or Drag & Drop'}
                         </span>
-
 
                         <span
                             style={{
@@ -1005,8 +943,6 @@ function Dashboard({ onLogout }) {
 
                 </div>
 
-
-                {/* PREVIEW */}
 
                 {previewUrl && (
 
@@ -1120,7 +1056,6 @@ function Dashboard({ onLogout }) {
                                         Ready to Analyze
                                     </h3>
 
-
                                     <p
                                         style={{
                                             color:
@@ -1170,7 +1105,6 @@ function Dashboard({ onLogout }) {
                                         🎬 Demo Video
                                     </button>
 
-
                                     <button
                                         onClick={
                                             handleDemoAudio
@@ -1179,7 +1113,6 @@ function Dashboard({ onLogout }) {
                                     >
                                         🎵 Demo Audio
                                     </button>
-
 
                                     <button
                                         className="btn btn-primary"
@@ -1216,8 +1149,6 @@ function Dashboard({ onLogout }) {
                 )}
 
 
-                {/* ERROR */}
-
                 {error && (
 
                     <div
@@ -1247,8 +1178,6 @@ function Dashboard({ onLogout }) {
                 )}
 
 
-                {/* RESULTS */}
-
                 <div
                     style={{
                         maxWidth: '800px',
@@ -1260,8 +1189,6 @@ function Dashboard({ onLogout }) {
 
             </main>
 
-
-            {/* FOOTER */}
 
             <footer
                 style={{
@@ -1348,7 +1275,6 @@ function App() {
                     }
                 />
 
-
                 <Route
                     path="/register"
                     element={
@@ -1359,7 +1285,6 @@ function App() {
                         />
                     }
                 />
-
 
                 <Route
                     path="/"
